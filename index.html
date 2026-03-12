@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bitrate Demo</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0f172a; color: #e2e8f0; font-family: system-ui, sans-serif; padding: 16px; }
+  h1 { text-align: center; font-size: 18px; margin-bottom: 4px; color: #f8fafc; }
+  .sub { text-align: center; color: #64748b; font-size: 12px; margin-bottom: 16px; }
+  .canvases { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .panel { flex: 1; min-width: 260px; max-width: 400px; }
+  .panel-label { text-align: center; padding: 8px; border-radius: 8px 8px 0 0; font-weight: 700; font-size: 13px; }
+  .low-label { background: #ef444422; color: #ef4444; border: 1px solid #ef444444; }
+  .high-label { background: #10b98122; color: #10b981; border: 1px solid #10b98144; }
+  canvas { width: 100%; display: block; border-radius: 0 0 8px 8px; }
+  .low-canvas { border: 1px solid #ef444444; }
+  .high-canvas { border: 1px solid #10b98144; }
+  .meta { text-align: center; font-size: 11px; color: #94a3b8; margin-top: 6px; }
+  .meta span { font-weight: 700; }
+  .controls { text-align: center; margin: 16px 0; }
+  .scene-btns { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-bottom: 10px; }
+  button { background: #1e293b; border: 1px solid #334155; color: #94a3b8; padding: 6px 14px; border-radius: 20px; cursor: pointer; font-size: 12px; font-weight: 600; transition: all 0.2s; }
+  button.active { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+  .slider-row { display: flex; align-items: center; gap: 10px; justify-content: center; font-size: 12px; color: #94a3b8; }
+  input[type=range] { width: 140px; accent-color: #ef4444; }
+  .artifacts-info { background: #1e293b; border-radius: 10px; padding: 12px 16px; margin-top: 14px; font-size: 12px; color: #94a3b8; line-height: 1.6; }
+  .artifacts-info strong { color: #e2e8f0; }
+  .zoom-area { border: 1px solid #334155; border-radius: 8px; overflow: hidden; margin-top: 10px; }
+  .zoom-row { display: flex; gap: 0; }
+  .zoom-panel { flex: 1; }
+  .zoom-panel canvas { border-radius: 0; }
+  .zoom-label { text-align: center; font-size: 10px; padding: 3px; }
+  .zoom-label.low { background: #ef444422; color: #ef4444; }
+  .zoom-label.high { background: #10b98122; color: #10b981; }
+</style>
+</head>
+<body>
+
+<h1>📹 1080p — Low Bitrate vs High Bitrate</h1>
+<p class="sub">Same resolution, same scene — different compression. Notice the artifacts.</p>
+
+<div class="controls">
+  <div class="scene-btns">
+    <button class="active" onclick="setScene('city')">🏙️ City Night</button>
+    <button onclick="setScene('nature')">🌿 Nature</button>
+    <button onclick="setScene('face')">👤 Portrait</button>
+    <button onclick="setScene('gradient')">🌅 Sunset</button>
+  </div>
+  <div class="slider-row">
+    <span>Low bitrate quality:</span>
+    <input type="range" id="qualitySlider" min="2" max="18" value="4" oninput="redraw()">
+    <span id="qualityLabel" style="color:#ef4444; font-weight:700">~1 Mbps</span>
+  </div>
+</div>
+
+<div class="canvases">
+  <div class="panel">
+    <div class="panel-label low-label">❌ Low Bitrate (~1–3 Mbps)</div>
+    <canvas id="lowCanvas" width="400" height="225" class="low-canvas"></canvas>
+    <div class="meta">1920×1080 · <span style="color:#ef4444">~1–3 Mbps</span> · Heavy compression</div>
+  </div>
+  <div class="panel">
+    <div class="panel-label high-label">✅ High Bitrate (~12–20 Mbps)</div>
+    <canvas id="highCanvas" width="400" height="225" class="high-canvas"></canvas>
+    <div class="meta">1920×1080 · <span style="color:#10b981">~12–20 Mbps</span> · Minimal compression</div>
+  </div>
+</div>
+
+<!-- Zoomed comparison -->
+<div class="zoom-area" style="max-width:812px; margin:12px auto 0;">
+  <div style="text-align:center; font-size:11px; color:#64748b; padding:4px;">🔍 Zoomed-in region (center crop — see detail loss)</div>
+  <div class="zoom-row">
+    <div class="zoom-panel">
+      <div class="zoom-label low">Low Bitrate — zoomed</div>
+      <canvas id="lowZoom" width="400" height="120" class="low-canvas"></canvas>
+    </div>
+    <div class="zoom-panel">
+      <div class="zoom-label high">High Bitrate — zoomed</div>
+      <canvas id="highZoom" width="400" height="120" class="high-canvas"></canvas>
+    </div>
+  </div>
+</div>
+
+<div class="artifacts-info" style="max-width:812px; margin:12px auto 0;">
+  <strong>What to look for:</strong>
+  <br>🔲 <strong>Blocking</strong> — flat 8×8 or 16×16 pixel squares (DCT block boundaries visible)
+  <br>🌫️ <strong>Blurring</strong> — fine details (leaves, hair, text edges) smear together
+  <br>🔔 <strong>Ringing</strong> — ghost halos around sharp edges (e.g. buildings against sky)
+  <br>🎨 <strong>Color banding</strong> — smooth gradients (sky, skin) become visible stepped bands
+  <br><br>All of these are <strong>compression artifacts</strong> — the encoder throws away data to fit a lower bitrate. High bitrate preserves the original data, eliminating them.
+</div>
+
+<script>
+let scene = 'city';
+const W = 400, H = 225;
+const ZW = 400, ZH = 120;
+
+function setScene(s) {
+  scene = s;
+  document.querySelectorAll('.scene-btns button').forEach((b,i) => b.classList.remove('active'));
+  event.target.classList.add('active');
+  redraw();
+}
+
+function getQuality() {
+  return parseInt(document.getElementById('qualitySlider').value);
+}
+
+function drawScene(ctx, w, h, scn) {
+  ctx.clearRect(0,0,w,h);
+  if (scn === 'city') drawCity(ctx, w, h);
+  else if (scn === 'nature') drawNature(ctx, w, h);
+  else if (scn === 'face') drawFace(ctx, w, h);
+  else if (scn === 'gradient') drawGradient(ctx, w, h);
+}
+
+function drawCity(ctx, w, h) {
+  // Sky gradient
+  let sky = ctx.createLinearGradient(0,0,0,h*0.55);
+  sky.addColorStop(0,'#0a0a1a');
+  sky.addColorStop(0.5,'#1a1040');
+  sky.addColorStop(1,'#2d1a60');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0,0,w,h*0.55);
+  // Stars
+  for(let i=0;i<80;i++){
+    ctx.fillStyle = `rgba(255,255,255,${Math.random()*0.8+0.2})`;
+    ctx.fillRect(Math.random()*w, Math.random()*h*0.5, 1, 1);
+  }
+  // Ground
+  ctx.fillStyle = '#111';
+  ctx.fillRect(0,h*0.55,w,h*0.45);
+  // Buildings with lit windows
+  const blds = [
+    {x:0,  bw:60, bh:0.55, c:'#1a1a2e'},
+    {x:55, bw:40, bh:0.45, c:'#16213e'},
+    {x:90, bw:80, bh:0.65, c:'#0f3460'},
+    {x:165,bw:50, bh:0.48, c:'#1a1a2e'},
+    {x:210,bw:70, bh:0.7,  c:'#16213e'},
+    {x:275,bw:45, bh:0.52, c:'#0f3460'},
+    {x:315,bw:55, bh:0.6,  c:'#1a1a2e'},
+    {x:365,bw:35, bh:0.44, c:'#16213e'},
+  ];
+  blds.forEach(b => {
+    ctx.fillStyle = b.c;
+    ctx.fillRect(b.x, h*(1-b.bh), b.bw, h*b.bh);
+    // windows
+    for(let wy=h*(1-b.bh)+4; wy<h*0.97; wy+=8) {
+      for(let wx=b.x+3; wx<b.x+b.bw-3; wx+=7) {
+        if(Math.random()>0.4) {
+          ctx.fillStyle = `rgba(255,${200+Math.random()*55},${100+Math.random()*100},${0.6+Math.random()*0.4})`;
+          ctx.fillRect(wx,wy,4,5);
+        }
+      }
+    }
+  });
+  // Moon
+  ctx.fillStyle = '#fffde7';
+  ctx.beginPath(); ctx.arc(w*0.8, h*0.15, 18, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#0a0a1a';
+  ctx.beginPath(); ctx.arc(w*0.8+8, h*0.15-5, 15, 0, Math.PI*2); ctx.fill();
+}
+
+function drawNature(ctx, w, h) {
+  // Sky
+  let sky = ctx.createLinearGradient(0,0,0,h*0.6);
+  sky.addColorStop(0,'#87ceeb'); sky.addColorStop(1,'#c8e6fa');
+  ctx.fillStyle = sky; ctx.fillRect(0,0,w,h*0.6);
+  // Clouds
+  function cloud(cx,cy,s){
+    ctx.fillStyle='rgba(255,255,255,0.9)';
+    [[0,0,s],[s*0.6,s*0.15,s*0.7],[s*1.1,0,s*0.8],[-s*0.5,s*0.1,s*0.6]].forEach(([dx,dy,r])=>{
+      ctx.beginPath(); ctx.arc(cx+dx,cy+dy,r,0,Math.PI*2); ctx.fill();
+    });
+  }
+  cloud(80,40,22); cloud(250,30,18); cloud(340,55,25);
+  // Hills
+  let hill = ctx.createLinearGradient(0,h*0.4,0,h);
+  hill.addColorStop(0,'#4a7c59'); hill.addColorStop(0.4,'#2d5a27'); hill.addColorStop(1,'#1a3a15');
+  ctx.fillStyle=hill;
+  ctx.beginPath(); ctx.moveTo(0,h);
+  ctx.bezierCurveTo(w*0.1,h*0.55, w*0.3,h*0.45, w*0.5,h*0.55);
+  ctx.bezierCurveTo(w*0.7,h*0.65, w*0.85,h*0.48, w,h*0.58);
+  ctx.lineTo(w,h); ctx.closePath(); ctx.fill();
+  // Trees
+  function tree(x,y,s){
+    ctx.fillStyle='#5d4037';
+    ctx.fillRect(x-s*0.08,y,s*0.16,s*0.4);
+    ctx.fillStyle='#2e7d32';
+    ctx.beginPath(); ctx.moveTo(x,y-s); ctx.lineTo(x-s*0.4,y+s*0.1); ctx.lineTo(x+s*0.4,y+s*0.1); ctx.closePath(); ctx.fill();
+    ctx.fillStyle='#388e3c';
+    ctx.beginPath(); ctx.moveTo(x,y-s*1.3); ctx.lineTo(x-s*0.3,y-s*0.2); ctx.lineTo(x+s*0.3,y-s*0.2); ctx.closePath(); ctx.fill();
+  }
+  [[60,h*0.78,40],[130,h*0.82,35],[220,h*0.75,50],[310,h*0.8,38],[370,h*0.77,44]].forEach(t=>tree(...t));
+  // Sun
+  ctx.fillStyle='#fff176'; ctx.beginPath(); ctx.arc(w*0.15,h*0.12,25,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='rgba(255,241,118,0.3)'; ctx.beginPath(); ctx.arc(w*0.15,h*0.12,36,0,Math.PI*2); ctx.fill();
+}
+
+function drawFace(ctx, w, h) {
+  let bg = ctx.createLinearGradient(0,0,w,h);
+  bg.addColorStop(0,'#263238'); bg.addColorStop(1,'#37474f');
+  ctx.fillStyle=bg; ctx.fillRect(0,0,w,h);
+  // Bokeh
+  for(let i=0;i<20;i++){
+    let bx=Math.random()*w, by=Math.random()*h, br=Math.random()*12+4;
+    ctx.fillStyle=`rgba(${100+Math.random()*155},${100+Math.random()*155},255,0.08)`;
+    ctx.beginPath(); ctx.arc(bx,by,br,0,Math.PI*2); ctx.fill();
+  }
+  const cx=w/2, cy=h/2+10;
+  // Shoulders
+  ctx.fillStyle='#1a237e';
+  ctx.beginPath(); ctx.ellipse(cx,h*0.95,w*0.3,h*0.25,0,0,Math.PI*2); ctx.fill();
+  // Neck
+  ctx.fillStyle='#d7a97a';
+  ctx.fillRect(cx-14,cy+30,28,35);
+  // Head
+  ctx.fillStyle='#d7a97a';
+  ctx.beginPath(); ctx.ellipse(cx,cy,55,68,0,0,Math.PI*2); ctx.fill();
+  // Hair
+  ctx.fillStyle='#3e2723';
+  ctx.beginPath(); ctx.ellipse(cx,cy-42,55,30,0,Math.PI,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx-50,cy-10,12,30,0.3,0,Math.PI*2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(cx+50,cy-10,12,30,-0.3,0,Math.PI*2); ctx.fill();
+  // Eyes
+  [[cx-18,cy-10],[cx+18,cy-10]].forEach(([ex,ey])=>{
+    ctx.fillStyle='#fff'; ctx.beginPath(); ctx.ellipse(ex,ey,10,7,0,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#5d4037'; ctx.beginPath(); ctx.arc(ex,ey,5,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='#111'; ctx.beginPath(); ctx.arc(ex,ey,3,0,Math.PI*2); ctx.fill();
+    ctx.fillStyle='rgba(255,255,255,0.8)'; ctx.beginPath(); ctx.arc(ex+2,ey-2,1.5,0,Math.PI*2); ctx.fill();
+  });
+  // Eyebrows
+  ctx.strokeStyle='#3e2723'; ctx.lineWidth=3; ctx.lineCap='round';
+  ctx.beginPath(); ctx.moveTo(cx-28,cy-22); ctx.quadraticCurveTo(cx-18,cy-25,cx-8,cy-22); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx+8,cy-22); ctx.quadraticCurveTo(cx+18,cy-25,cx+28,cy-22); ctx.stroke();
+  // Nose
+  ctx.strokeStyle='#c48a5a'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.moveTo(cx,cy-5); ctx.quadraticCurveTo(cx+8,cy+12,cx+4,cy+18); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx+4,cy+18); ctx.quadraticCurveTo(cx,cy+22,cx-4,cy+18); ctx.stroke();
+  // Lips
+  ctx.fillStyle='#c0735a';
+  ctx.beginPath(); ctx.ellipse(cx,cy+32,16,6,0,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle='#d7a97a';
+  ctx.beginPath(); ctx.ellipse(cx,cy+28,16,5,0,0,Math.PI); ctx.fill();
+}
+
+function drawGradient(ctx, w, h) {
+  let sky = ctx.createLinearGradient(0,0,0,h);
+  sky.addColorStop(0,'#0d47a1');
+  sky.addColorStop(0.3,'#1565c0');
+  sky.addColorStop(0.5,'#e64a19');
+  sky.addColorStop(0.65,'#ff6f00');
+  sky.addColorStop(0.75,'#ffca28');
+  sky.addColorStop(0.85,'#fff9c4');
+  sky.addColorStop(1,'#fff176');
+  ctx.fillStyle=sky; ctx.fillRect(0,0,w,h);
+  // Sun
+  ctx.fillStyle='#fff9c4';
+  ctx.beginPath(); ctx.arc(w/2, h*0.78, 32, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle='rgba(255,249,196,0.3)';
+  ctx.beginPath(); ctx.arc(w/2, h*0.78, 48, 0, Math.PI*2); ctx.fill();
+  // Water reflection
+  let water = ctx.createLinearGradient(0,h*0.75,0,h);
+  water.addColorStop(0,'#0277bd'); water.addColorStop(1,'#01579b');
+  ctx.fillStyle=water; ctx.fillRect(0,h*0.75,w,h*0.25);
+  // Ripple lines
+  ctx.strokeStyle='rgba(255,255,255,0.15)'; ctx.lineWidth=1;
+  for(let y=h*0.77;y<h;y+=5){
+    ctx.beginPath(); ctx.moveTo(0,y);
+    for(let x=0;x<w;x+=10) ctx.lineTo(x,y+Math.sin(x/20)*1.5);
+    ctx.stroke();
+  }
+  // Sun reflection
+  let refGrad = ctx.createLinearGradient(w/2-15,h*0.75,w/2+15,h);
+  refGrad.addColorStop(0,'rgba(255,249,196,0.6)');
+  refGrad.addColorStop(1,'rgba(255,249,196,0.05)');
+  ctx.fillStyle=refGrad;
+  ctx.beginPath(); ctx.ellipse(w/2,h*0.87,15,20,0,0,Math.PI*2); ctx.fill();
+  // Silhouette hills
+  ctx.fillStyle='rgba(0,0,0,0.7)';
+  ctx.beginPath(); ctx.moveTo(0,h*0.78);
+  ctx.bezierCurveTo(w*0.15,h*0.68,w*0.3,h*0.72,w*0.5,h*0.75);
+  ctx.bezierCurveTo(w*0.65,h*0.78,w*0.8,h*0.7,w,h*0.76);
+  ctx.lineTo(w,h*0.78); ctx.closePath(); ctx.fill();
+}
+
+function applyLowBitrate(srcCanvas, dstCanvas, blockSize) {
+  const sw = srcCanvas.width, sh = srcCanvas.height;
+  const dw = dstCanvas.width, dh = dstCanvas.height;
+  const sCtx = srcCanvas.getContext('2d');
+  const dCtx = dstCanvas.getContext('2d');
+  const imgData = sCtx.getImageData(0, 0, sw, sh);
+  const outData = dCtx.createImageData(dw, dh);
+  const d = imgData.data;
+  const od = outData.data;
+
+  // Block averaging to simulate DCT compression + quantization
+  for (let by = 0; by < sh; by += blockSize) {
+    for (let bx = 0; bx < sw; bx += blockSize) {
+      let r=0,g=0,b=0,cnt=0;
+      for (let y=by; y<Math.min(by+blockSize,sh); y++) {
+        for (let x=bx; x<Math.min(bx+blockSize,sw); x++) {
+          let i=(y*sw+x)*4;
+          r+=d[i]; g+=d[i+1]; b+=d[i+2]; cnt++;
+        }
+      }
+      r=Math.round(r/cnt); g=Math.round(g/cnt); b=Math.round(b/cnt);
+      // Reduce color precision (simulate quantization)
+      const q = Math.max(1, Math.round(blockSize/3));
+      r=Math.round(r/q)*q; g=Math.round(g/q)*q; b=Math.round(b/q)*q;
+      for (let y=by; y<Math.min(by+blockSize,sh); y++) {
+        for (let x=bx; x<Math.min(bx+blockSize,sw); x++) {
+          let i=(y*sw+x)*4;
+          od[i]=r; od[i+1]=g; od[i+2]=b; od[i+3]=255;
+        }
+      }
+    }
+  }
+  dCtx.putImageData(outData, 0, 0);
+}
+
+let srcCanvas;
+
+function redraw() {
+  const q = getQuality();
+  const blockSize = Math.round(22 - q); // q=2 -> block=20, q=18 -> block=4
+  const approxMbps = (q * 0.18).toFixed(1);
+  document.getElementById('qualityLabel').textContent = `~${approxMbps} Mbps`;
+
+  // Draw high quality
+  const highC = document.getElementById('highCanvas');
+  const hCtx = highC.getContext('2d');
+  drawScene(hCtx, W, H, scene);
+
+  // Draw source (offscreen same size)
+  if (!srcCanvas) { srcCanvas = document.createElement('canvas'); srcCanvas.width=W; srcCanvas.height=H; }
+  drawScene(srcCanvas.getContext('2d'), W, H, scene);
+
+  // Apply compression to low
+  const lowC = document.getElementById('lowCanvas');
+  applyLowBitrate(srcCanvas, lowC, blockSize);
+
+  // Zoomed: crop center 40% of each
+  const zx = Math.floor(W*0.3), zy = Math.floor(H*0.3);
+  const zw2 = Math.floor(W*0.4), zh2 = Math.floor(H*0.4);
+
+  const lowZ = document.getElementById('lowZoom');
+  const lzCtx = lowZ.getContext('2d');
+  lzCtx.drawImage(lowC, zx, zy, zw2, zh2, 0, 0, ZW, ZH);
+
+  const highZ = document.getElementById('highZoom');
+  const hzCtx = highZ.getContext('2d');
+  hzCtx.drawImage(highC, zx, zy, zw2, zh2, 0, 0, ZW, ZH);
+}
+
+redraw();
+</script>
+</body>
+</html>
